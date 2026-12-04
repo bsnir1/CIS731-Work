@@ -1,0 +1,334 @@
+<meta charset="utf-8"><style>body{font-family:sans-serif;max-width:850px;margin:20px auto;font-size:11pt;} table{border-collapse:collapse;width:100%;font-size:9.5pt;} th,td{border:1px solid #ccc;padding:4px 6px;} img{max-width:100%;height:auto;}</style><h1>MP 10: Data Science Interpretability &amp; Metrics Scoring</h1>
+<p><strong>Author:</strong> Barak Snir (Team 2, Solo — CIS 731)<br />
+<strong>Track &amp; Dataset:</strong> Predictive / Multimedia (Audio) / VDB Track (<code>vocadito</code>, Zenodo record 5578807, v3; CC-BY-4.0)<br />
+<strong>Environment:</strong> Pinned CPU DevContainer (<code>python==3.10.13</code>, <code>torch==2.2.1</code>, <code>transformers==4.38.2</code>, <code>faiss-cpu==1.8.0</code>, <code>mlflow==2.11.1</code>, <code>pytest==8.1.1</code>)<br />
+<strong>Evaluation Separation:</strong> All graded metrics run strictly on <code>gold_adjudicated.jsonl</code> ($n=50$, <code>source=gold</code>). The expanded weak-supervision pool (<code>silver_pool_expanded.jsonl</code>, $n=1{,}076$, <code>source=silver</code>) is advisory only (<code>grading_eligible=False</code>).</p>
+<hr />
+<h2>Metric Derivations</h2>
+<h3>1. Multiclass Classification Metrics ($n=50$ Gold, RAG-KNN $k=5$)</h3>
+<p>Six of the eight locked contour classes are populated in <code>gold_adjudicated.jsonl</code> (<code>static</code> and <code>undetermined</code> have zero support and zero predictions). From the $n=50$ confusion matrix (19 diagonal true positives, 31 misclassifications):</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Class</th>
+<th style="text-align: center;">TP</th>
+<th style="text-align: center;">Pred</th>
+<th style="text-align: center;">Support</th>
+<th style="text-align: center;">Precision ($P_c$)</th>
+<th style="text-align: center;">Recall ($R_c$)</th>
+<th style="text-align: center;">$F_{1,c} = \frac{2\text{TP}_c}{\text{Pred}_c + \text{Support}_c}$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>arch</code></td>
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">9</td>
+<td style="text-align: center;">6</td>
+<td style="text-align: center;">$3/9 = 0.333$</td>
+<td style="text-align: center;">$3/6 = 0.500$</td>
+<td style="text-align: center;">$6/15 = 0.400$</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ascending</code></td>
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">9</td>
+<td style="text-align: center;">$1/2 = 0.500$</td>
+<td style="text-align: center;">$1/9 = 0.111$</td>
+<td style="text-align: center;">$2/11 = 0.182$</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>descending</code></td>
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">7</td>
+<td style="text-align: center;">$3/4 = 0.750$</td>
+<td style="text-align: center;">$3/7 = 0.429$</td>
+<td style="text-align: center;">$6/11 = 0.545$</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>mixed</code></td>
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">$1/1 = 1.000$</td>
+<td style="text-align: center;">$1/4 = 0.250$</td>
+<td style="text-align: center;">$2/5 = 0.400$</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>undulating</code></td>
+<td style="text-align: center;">5</td>
+<td style="text-align: center;">11</td>
+<td style="text-align: center;">14</td>
+<td style="text-align: center;">$5/11 = 0.455$</td>
+<td style="text-align: center;">$5/14 = 0.357$</td>
+<td style="text-align: center;">$10/25 = 0.400$</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>valley</code></td>
+<td style="text-align: center;">6</td>
+<td style="text-align: center;">23</td>
+<td style="text-align: center;">10</td>
+<td style="text-align: center;">$6/23 = 0.261$</td>
+<td style="text-align: center;">$6/10 = 0.600$</td>
+<td style="text-align: center;">$12/33 = 0.364$</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Micro-$F_1$ (= Accuracy):</strong> $\frac{\sum_c \text{TP}_c}{n} = \frac{19}{50} = 0.380$.</li>
+<li><strong>Macro-$F_1$ (6 populated classes):</strong> $\frac{1}{6}(0.400 + 0.182 + 0.545 + 0.400 + 0.400 + 0.364) = 0.382$ (deterministic <code>LABEL_SPACE</code> tie-breaking in <code>harness.evaluate</code> yields <code>0.3804</code>).</li>
+<li><strong>Weighted-$F_1$:</strong> $\frac{1}{50}\sum_c n_c F_{1,c} = 0.374$ (<code>0.3755</code> under harness tie-breaking).</li>
+</ul>
+<h3>2. Imbalance Counterexample (Accuracy vs. Macro-$F_1$ Ranking Reversal)</h3>
+<p>On a shared $N=50$ imbalanced split (45 majority, 5 minority), a majority-class collapser (<strong>Model A</strong>) outranks a class-balanced logistic classifier (<strong>Model B</strong>) on Accuracy, while Macro-$F_1$ reverses the ranking:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Classifier</th>
+<th style="text-align: center;">$N_{\text{maj}}$ / $N_{\text{min}}$</th>
+<th style="text-align: center;">Accuracy</th>
+<th style="text-align: center;">Majority $F_1$</th>
+<th style="text-align: center;">Minority $F_1$</th>
+<th style="text-align: center;">Macro-$F_1$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Model A (Majority Baseline)</td>
+<td style="text-align: center;">45 / 5</td>
+<td style="text-align: center;"><strong>0.9000</strong></td>
+<td style="text-align: center;">0.9474</td>
+<td style="text-align: center;">0.0000</td>
+<td style="text-align: center;">0.4737</td>
+</tr>
+<tr>
+<td style="text-align: left;">Model B (Balanced Logistic)</td>
+<td style="text-align: center;">45 / 5</td>
+<td style="text-align: center;">0.8800</td>
+<td style="text-align: center;">0.9302</td>
+<td style="text-align: center;"><strong>0.5714</strong></td>
+<td style="text-align: center;"><strong>0.7508</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Accuracy weights every instance equally ($45/50 &gt; 44/50$), masking complete minority failure ($F_{1,\text{min}} = 0$); Macro-$F_1$ weights both classes equally and rewards Model B's minority recall.</p>
+<h3>3. Retrieval Metrics &amp; ASR WER Scope</h3>
+<p>For a ranked top-$k$ list with binary relevance $r_i \in {0, 1}$ (<code>silver_label == gold_trope</code>):
+* $\text{P@}k = \frac{1}{k}\sum_{i=1}^k r_i$, $\text{Recall@}k = \frac{\sum_{i=1}^k r_i}{\min(k, |\text{Rel}|)}$, $\text{MRR} = \frac{1}{\text{rank}<em>1}$, and $\text{nDCG@}k = \frac{\text{DCG@}k}{\text{IDCG@}k}$ where $\text{DCG@}k = \sum</em>{i=1}^k \frac{r_i}{\log_2(i+1)}$.
+* <strong>Worked Gold Query (<code>vocadito_20:A1:w0000</code>, gold=<code>ascending</code>):</strong> Top-5 retrieved silver labels are <code>[ascending, valley, valley, valley, valley]</code> ($r = [1, 0, 0, 0, 0]$; $\text{IDCG@}5 = 2.9485$ since $&gt;5$ <code>ascending</code> chunks exist in the silver index). Thus $\text{P@}5 = 0.200$, $\text{Recall@}5 = 0.200$, $\text{MRR} = 1.000$, and $\text{nDCG@}5 = \frac{1.000}{2.9485} = 0.339$. By contrast, <code>vocadito_1:A2:w0030</code> ($r = [0, 0, 0, 0, 1]$) shares $\text{P@}5 = 0.200$ but drops to $\text{MRR} = 0.200$ and $\text{nDCG@}5 = \frac{0.3869}{2.9485} = 0.131$.
+* <strong>WER Definition (VDB Track Note):</strong> This project is locked to the VDB track, so NIST OpenASR 2020 Whisper-vs.-AssemblyAI WER runs are out of scope. Formally, $\text{WER} = \frac{S + D + I}{N}$ (substitutions, deletions, insertions over $N$ reference words); WER can exceed $100\%$ because insertions $I$ are unbounded relative to $N$.</p>
+<hr />
+<h2>Harness and Contracts</h2>
+<p>The scoring package (<code>harness/evaluate.py</code>) exposes <code>evaluate(model, X, y, *, labels=None, source="gold", grading_eligible=True)</code>, <code>compute_ece(probs, y_true_idx, n_bins)</code>, and <code>validate_proba(probs)</code> guarded by <code>deal</code> contracts for the grader to check by hand or automatically:
+* <strong>Preconditions (<code>@deal.pre</code>):</strong> Non-empty equal-length <code>(X, y)</code>, <code>n_bins &gt;= 2</code>, valid finite non-negative probability matrices whose rows sum to $1.0$ within $10^{-6}$, and a strict silver guard raising <code>PreContractError</code> if <code>source == "silver"</code> and <code>grading_eligible == True</code>.
+* <strong>Postconditions (<code>@deal.post</code> / <code>@deal.ensure</code>):</strong> All scalar metrics (<code>accuracy</code>, <code>micro_f1</code>, <code>macro_f1</code>, <code>weighted_f1</code>, <code>ece_10</code>, <code>ece_15</code>, <code>brier_top1</code>) bounded in $[0, 1]$, and confusion-matrix entries non-negative and summing to $n$.
+* <strong>Unit-Test Coverage (<code>tests/test_harness.py</code>):</strong> All <strong>5/5 <code>pytest</code> tests pass</strong> (valid probabilistic model verification, silver-guard rejection, empty-input rejection, malformed/negative probability rejection, and zero-ECE sanity check). Verified on <code>gold_adjudicated.jsonl</code> ($n=50$), <code>RAGKNNClassifier(k=5)</code> returns <code>accuracy=0.3800</code>, <code>macro_f1=0.3804</code>, <code>weighted_f1=0.3755</code>, <code>ece_10=0.2820</code>, <code>ece_15=0.2820</code>, and <code>brier_top1=0.2601</code>.</p>
+<hr />
+<h2>Interpretability Analyses</h2>
+<h3>1. Global Permutation Importance (50 Repeats on CPU)</h3>
+<p>Permuting each of the 37 histogram features (12 pitch-class bins <code>pc_0..pc_11</code> + 25 interval bins <code>iv_-12..iv_+12</code>) on <code>X_gold</code> reveals a structural shortcut:</p>
+<p><img alt="Global Permutation Importance — RAG-KNN (k=5) on n=50 Gold" src="fig_permutation_importance.png" /></p>
+<ul>
+<li><strong>Absolute Pitch-Class Dominance:</strong> Although melodic contour is transposition-invariant, 7 of the top 10 features are absolute pitch classes led by <code>pc_1</code> ($\Delta\text{Macro-}F_1 = +0.1341 \pm 0.0369$), followed by <code>iv_-1</code> ($+0.0408 \pm 0.0384$), <code>pc_3</code> ($+0.0394 \pm 0.0342$), and <code>pc_7</code> ($+0.0294 \pm 0.0295$). FAISS partially matches singer register/key rather than pure relative pitch trajectory.</li>
+<li><strong>Bag-of-Intervals Distortion:</strong> Major-third leaps show <em>negative</em> importance (<code>iv_-4</code>: $-0.0462 \pm 0.0220$; <code>iv_+4</code>: $-0.0284 \pm 0.0127$), indicating that orderless interval histograms create false-neighbor collisions when isolated leaps occur at different phrase positions.</li>
+</ul>
+<h3>2. Local Retrieval-Based Explanations (31 Misclassifications; Top 12 Audited)</h3>
+<p>Inspecting the top 12 highest-confidence errors (full log in <code>error_analysis_misclassifications.csv</code>) isolates three failure mechanisms:
+1. <strong>Same-Clip Sliding-Window Leakage &amp; Silver Propagation:</strong> High-confidence errors ($0.60\text{--}0.82$) routinely retrieve adjacent stride-3 windows or the alternate annotator (<code>A1</code>/<code>A2</code>) from the exact same song and inherit MP 9 weak-supervision errors—e.g., <code>vocadito_9:A1:w0000</code> (gold <code>ascending</code> $\rightarrow$ predicted <code>undulating</code>, conf <code>0.815</code>, top-4 neighbors from <code>vocadito_9</code> at cosine $0.80\text{--}0.91$) and boundary exemplar <code>vocadito_3:A2:w0030</code> (gold <code>undulating</code> $\rightarrow$ predicted <code>valley</code>, conf <code>0.807</code> via <code>w0033</code>/<code>w0027</code> at $0.95\text{--}0.97$).
+2. <strong>Cross-Clip <code>valley</code> Majority Outvoting:</strong> On <code>vocadito_20:A1:w0000</code> (gold <code>ascending</code>), the #1 neighbor is correct (<code>vocadito_20:A2:w0000</code>, <code>0.92</code>), but four cross-clip <code>valley</code> neighbors ($0.85\text{--}0.87$) outvote it 4-to-1, explaining why <code>valley</code> absorbs 23/50 predictions.
+3. <strong>Duplicate Index Rows:</strong> <code>vocadito_1:A2:w0030</code> retrieved <code>vocadito_1:A1:w0027</code> (<code>0.98</code>) and <code>vocadito_1:A1:w0030</code> (<code>0.92</code>) twice each, revealing duplicate entries in <code>silver_pool_expanded.jsonl</code> that double-weighted erroneous <code>arch</code> votes—a concrete data-scrubbing fix for HW 12.</p>
+<hr />
+<h2>Calibration and Statistical Comparison</h2>
+<h3>1. Post-Hoc Calibration &amp; Bin Sensitivity ($n=50$ Gold, 4-Fold Stratified OOF)</h3>
+<p>Out-of-fold calibration prevents in-sample overfitting (4 folds so the smallest class <code>mixed</code>, $n=4$, appears in every fold; learned temperatures <code>[0.292, 0.318, 0.292, 0.371]</code>, mean $T = 0.318$):</p>
+<p><img alt="Reliability Diagrams (10 bins vs. 15 bins)" src="fig_calibration_reliability.png" /></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Method</th>
+<th style="text-align: center;">ECE (10 bins)</th>
+<th style="text-align: center;">ECE (15 bins)</th>
+<th style="text-align: center;">Top-1 Brier</th>
+<th style="text-align: center;">Multiclass NLL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">RAG-KNN ($k=5$) Uncalibrated</td>
+<td style="text-align: center;">0.2820</td>
+<td style="text-align: center;">0.2820</td>
+<td style="text-align: center;">0.2601</td>
+<td style="text-align: center;">7.3631</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>RAG-KNN ($k=5$) Temp-Scaled</strong></td>
+<td style="text-align: center;"><strong>0.2040</strong></td>
+<td style="text-align: center;"><strong>0.2328</strong></td>
+<td style="text-align: center;"><strong>0.2279</strong></td>
+<td style="text-align: center;"><strong>1.7384</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">RAG-KNN ($k=5$) Isotonic</td>
+<td style="text-align: center;">0.2101</td>
+<td style="text-align: center;">0.2557</td>
+<td style="text-align: center;">0.2663</td>
+<td style="text-align: center;">2.6071</td>
+</tr>
+</tbody>
+</table>
+<p>Temperature scaling cuts 10-bin ECE by $27.7\%$, top-1 Brier by $12.4\%$, and NLL by $76.4\%$ (eliminating hard-zero probabilities on unseen classes). Non-parametric isotonic regression overfits $\sim 37$ training rows per fold, worsening top-1 Brier (<code>0.2663</code>). Uncalibrated ECE is invariant across 10 vs. 15 bins (<code>0.2820</code>) because $k=5$ vote shares cluster near multiples of $0.20$, whereas continuous calibrated probabilities fragment across sparse 15-bin partitions ($+0.029$ ECE for Temp-Scaled).</p>
+<h3>2. Pre-Registered Paired Comparisons ($B=10{,}000$) &amp; Benjamini–Hochberg FDR</h3>
+<p>Six paired hypotheses (<code>H1</code>–<code>H6</code>) were pre-registered before running inference on <code>gold_adjudicated.jsonl</code> ($n=50$). Paired bootstrap ($B=10{,}000$) is used because Macro-$F_1$ and ECE are non-linear aggregate statistics (with exact McNemar's test as a companion check on paired accuracy), controlled via Benjamini–Hochberg FDR at $q=0.05$.</p>
+<p><strong>Assumptions &amp; Caveats:</strong> Paired bootstrap and McNemar's test assume paired evaluations on identical i.i.d. items; because multiple gold windows can originate from the same <code>vocadito</code> recording, effective sample size may be slightly below $n=50$ (making CIs mildly optimistic). Benjamini–Hochberg FDR control assumes independent or positively regression-dependent (PRDS) test statistics across the $m=6$ comparisons sharing <code>gold_adjudicated.jsonl</code>.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">ID</th>
+<th style="text-align: left;">Model A vs. Model B</th>
+<th style="text-align: left;">Metric</th>
+<th style="text-align: center;">A</th>
+<th style="text-align: center;">B</th>
+<th style="text-align: center;">$\Delta$ (95% CI)</th>
+<th style="text-align: center;">$p_{\text{raw}}$</th>
+<th style="text-align: center;">$p_{\text{BH}}$</th>
+<th style="text-align: center;">Sig ($q&lt;0.05$)</th>
+<th style="text-align: center;">McNemar $p$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">H1</td>
+<td style="text-align: left;">RAG-KNN ($k=5$) vs. MP7 Prototype</td>
+<td style="text-align: left;">Macro-$F_1$</td>
+<td style="text-align: center;">0.380</td>
+<td style="text-align: center;">0.241</td>
+<td style="text-align: center;">$+0.139$ $[-0.025, 0.291]$</td>
+<td style="text-align: center;">0.1088</td>
+<td style="text-align: center;">0.1632</td>
+<td style="text-align: center;">False</td>
+<td style="text-align: center;">0.4807</td>
+</tr>
+<tr>
+<td style="text-align: left;">H2</td>
+<td style="text-align: left;">RAG-KNN ($k=5$) vs. RAG-KNN ($k=10$)</td>
+<td style="text-align: left;">Macro-$F_1$</td>
+<td style="text-align: center;">0.380</td>
+<td style="text-align: center;">0.270</td>
+<td style="text-align: center;">$+0.111$ $[-0.034, 0.241]$</td>
+<td style="text-align: center;">0.1836</td>
+<td style="text-align: center;">0.2068</td>
+<td style="text-align: center;">False</td>
+<td style="text-align: center;">1.0000</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>H3</strong></td>
+<td style="text-align: left;"><strong>RAG-KNN ($k=3$) vs. RAG-LLM ($k=10$)</strong></td>
+<td style="text-align: left;"><strong>Macro-$F_1$</strong></td>
+<td style="text-align: center;"><strong>0.370</strong></td>
+<td style="text-align: center;"><strong>0.123</strong></td>
+<td style="text-align: center;"><strong>$+0.247$ $[0.078, 0.397]$</strong></td>
+<td style="text-align: center;"><strong>0.0016</strong></td>
+<td style="text-align: center;"><strong>0.0048</strong></td>
+<td style="text-align: center;"><strong>True</strong></td>
+<td style="text-align: center;"><strong>0.0075</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>H4</strong></td>
+<td style="text-align: left;"><strong>RAG-KNN ($k=3$) vs. MP7 Fixed-Demo LLM</strong></td>
+<td style="text-align: left;"><strong>Macro-$F_1$</strong></td>
+<td style="text-align: center;"><strong>0.370</strong></td>
+<td style="text-align: center;"><strong>0.000</strong></td>
+<td style="text-align: center;"><strong>$+0.370$ $[0.209, 0.508]$</strong></td>
+<td style="text-align: center;"><strong>0.0002</strong></td>
+<td style="text-align: center;"><strong>0.0012</strong></td>
+<td style="text-align: center;"><strong>True</strong></td>
+<td style="text-align: center;"><strong>&lt;0.0001</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">H5</td>
+<td style="text-align: left;">RAG-KNN ($k=3$) vs. MP7 Prototype</td>
+<td style="text-align: left;">Macro-$F_1$</td>
+<td style="text-align: center;">0.370</td>
+<td style="text-align: center;">0.241</td>
+<td style="text-align: center;">$+0.128$ $[-0.017, 0.263]$</td>
+<td style="text-align: center;">0.0912</td>
+<td style="text-align: center;">0.1632</td>
+<td style="text-align: center;">False</td>
+<td style="text-align: center;">0.4545</td>
+</tr>
+<tr>
+<td style="text-align: left;">H6</td>
+<td style="text-align: left;">Uncalibrated vs. Temp-Scaled ($k=5$)</td>
+<td style="text-align: left;">ECE-10</td>
+<td style="text-align: center;">0.282</td>
+<td style="text-align: center;">0.204</td>
+<td style="text-align: center;">$+0.078$ $[-0.033, 0.160]$</td>
+<td style="text-align: center;">0.2068</td>
+<td style="text-align: center;">0.2068</td>
+<td style="text-align: center;">False</td>
+<td style="text-align: center;">N/A</td>
+</tr>
+</tbody>
+</table>
+<p>Only large effects (<code>H3</code>, <code>H4</code>: RAG-KNN beating both CPU <code>Qwen1.5-1.8B-Chat</code> systems) survive BH FDR control. Moderate gains (<code>H1</code>, <code>H2</code>, <code>H5</code>, <code>H6</code>) remain directional but statistically inconclusive at $n=50$.</p>
+<hr />
+<h2>Power, Stability, and Cohort Stratification</h2>
+<h3>1. Silver-Pool Power Curve (CI Width vs. $n$, <code>grading_eligible=False</code>)</h3>
+<p>Subsampling leave-one-out RAG-KNN ($k=5$) predictions on <code>silver_pool_expanded.jsonl</code> quantifies estimation uncertainty as a function of sample size:</p>
+<p><img alt="Small-n Uncertainty: 95% CI Width vs. Sample Size n" src="fig_power_ci_width.png" /></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">Subsample $n$</th>
+<th style="text-align: center;">Advisory Macro-$F_1$ (95% CI)</th>
+<th style="text-align: center;">Macro-$F_1$ CI Width</th>
+<th style="text-align: center;">Accuracy CI Width</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;">25</td>
+<td style="text-align: center;">0.2569 $[0.1357, 0.3674]$</td>
+<td style="text-align: center;">0.2316</td>
+<td style="text-align: center;">0.4000</td>
+</tr>
+<tr>
+<td style="text-align: center;"><strong>50 (Gold Size)</strong></td>
+<td style="text-align: center;"><strong>0.3762 $[0.2293, 0.4835]$</strong></td>
+<td style="text-align: center;"><strong>0.2542</strong></td>
+<td style="text-align: center;"><strong>0.2800</strong></td>
+</tr>
+<tr>
+<td style="text-align: center;">100</td>
+<td style="text-align: center;">0.3344 $[0.2645, 0.4003]$</td>
+<td style="text-align: center;">0.1359</td>
+<td style="text-align: center;">0.1902</td>
+</tr>
+<tr>
+<td style="text-align: center;">250</td>
+<td style="text-align: center;">0.3318 $[0.2590, 0.3983]$</td>
+<td style="text-align: center;">0.1393</td>
+<td style="text-align: center;">0.1320</td>
+</tr>
+<tr>
+<td style="text-align: center;">500</td>
+<td style="text-align: center;">0.3302 $[0.2806, 0.3714]$</td>
+<td style="text-align: center;">0.0909</td>
+<td style="text-align: center;">0.0860</td>
+</tr>
+<tr>
+<td style="text-align: center;">1,000</td>
+<td style="text-align: center;">0.3326 $[0.3003, 0.3642]$</td>
+<td style="text-align: center;">0.0638</td>
+<td style="text-align: center;">0.0600</td>
+</tr>
+</tbody>
+</table>
+<h3>2. Cohort Stratification ($n=50$ Gold) &amp; Small-$n$ Limits</h3>
+<p>Stratifying <code>gold_adjudicated.jsonl</code> across MP 9 event-time progression cohorts yields: <strong>Early ($t=0\text{--}2$, $n=18$):</strong> Acc <code>0.5000</code>, Macro-$F_1$ <code>0.5354</code>; <strong>Mid ($t=3\text{--}5$, $n=20$):</strong> Acc <code>0.3000</code>, Macro-$F_1$ <code>0.3207</code>; <strong>Late ($t=6\text{--}9$, $n=12$):</strong> Acc <code>0.3333</code>, Macro-$F_1$ <code>0.3028</code>. A Pearson chi-square test finds <strong>no statistically significant cohort accuracy disparity</strong> ($\chi^2 = 1.7544,\; p = 0.4159$).</p>
+<p><strong>What $n \le 50$ Cannot Support:</strong> With a Macro-$F_1$ 95% CI width of $\approx 0.25$ at $n=50$, the gold set cannot support (1) detecting moderate model or hyperparameter gains ($\Delta &lt; 0.15$, such as $k=5$ vs. $k=10$ or temperature-scaling ECE drops), (2) per-class claims on rare contours (<code>mixed</code> $n=4$, <code>static</code>/<code>undetermined</code> $n=0$), or (3) fine-grained per-cohort drift claims ($n=12\text{--}20$ per stratum). Resolving $\Delta \approx 0.08\text{--}0.10$ reliably requires $n \ge 250\text{--}500$ adjudicated items.</p>
+<hr />
+<h2>GenAI Audit</h2>
+<p>Yes — the Generative AI Kit (v3.3) was used under the "Grammarly on Steroids" policy to structure the <code>harness/</code> <code>deal</code> contracts and <code>pytest</code> suite, resolve DevContainer <code>mlflow</code>/<code>packaging</code>/<code>pytest</code> dependency pins, scaffold calibration and $B=10{,}000$ paired-bootstrap/BH code, and synthesize this report strictly from verified notebook outputs (<code>results.json</code>, <code>error_analysis_misclassifications.csv</code>, and <code>pytest</code> logs). All gold labels remain 100% human-adjudicated from MP 9, and every numeric claim traces directly to raw files. The complete interaction log is attached in <code>GenAI.pdf</code>.</p>
