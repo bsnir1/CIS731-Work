@@ -1,0 +1,3 @@
+run_id,run_name,gold_accuracy,gold_macro_f1,gold_ece_10,gold_ece_15,gold_brier_top1,gold_nll,temperature,registered_model,model_version,model_stage,model_alias
+e8bd79f3b11945ad9cb217ecb6c38fb7,RAG-KNN-k5-uncalibrated,0.38,0.38042929292929295,0.2819725316839171,0.2819725316839171,0.2600905011542007,7.363102210739313,1.0,,,,
+e875904610c64649bd1cf907a6289aaf,RAG-KNN-k5-temp-scaled-final,0.38,0.38042929292929295,0.20399986891478494,0.23282807375243372,0.22794052064356163,1.7384404205878383,0.3182,vocadito-contour-rag-knn,1,Production,champion

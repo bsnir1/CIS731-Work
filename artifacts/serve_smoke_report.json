@@ -1,0 +1,11 @@
+{
+  "status": "PASSED",
+  "index_size_dedup": 1061,
+  "temperature": 0.3182,
+  "sample_query_id": "vocadito_39:A1:w0000",
+  "sample_prediction": "descending",
+  "sample_confidence": 0.7679,
+  "sample_latency_ms": 3.096,
+  "prompt_injection_blocked": true,
+  "out_of_range_midi_blocked": true
+}

@@ -1,0 +1,55 @@
+{
+  "experiment_name": "cis731-vocadito-hw12",
+  "tracking_uri": "/workspaces/MP2/mlruns",
+  "lineage_tags": {
+    "git_sha": "4dcdabbaab53c1e08fd98ca34fae1b12ef9977d5",
+    "gold_data_sha256": "e52b1416b990b7ff271f63f015bb3e90bed84a000d9da64b46208df67fa479f4",
+    "silver_data_sha256": "c7330ac26061e734a02976f7c3dc0e1231055094fe1c7e278bb08bdcb5303ab2",
+    "lockfile_sha256": "6e80fc5a0feaa5d9ba0707474575b622fb366342c644823b535ca6718dc4b345",
+    "dockerfile_sha256": "9f3e275a3314dc63f80a36dfa05490997a068e66af37ac5d0e65d321527e5936",
+    "track": "VDB (vocadito, Zenodo 5578807 v3, CC-BY-4.0)",
+    "course_track": "CIS 731",
+    "grading_eligible_set": "notebooks/gold_adjudicated.jsonl"
+  },
+  "registered_model": {
+    "name": "vocadito-contour-rag-knn",
+    "version": "1",
+    "stage": "Production",
+    "alias": "champion",
+    "silver_dedup_rows": 1061,
+    "duplicates_removed": 15
+  },
+  "registry_reload_smoke": {
+    "sample_item_id": "vocadito_39:A1:w0000",
+    "predicted_label": "descending",
+    "confidence": 0.7679
+  },
+  "runs": [
+    {
+      "run_id": "e8bd79f3b11945ad9cb217ecb6c38fb7",
+      "run_name": "RAG-KNN-k5-uncalibrated",
+      "gold_accuracy": 0.38,
+      "gold_macro_f1": 0.38042929292929295,
+      "gold_ece_10": 0.2819725316839171,
+      "gold_ece_15": 0.2819725316839171,
+      "gold_brier_top1": 0.2600905011542007,
+      "gold_nll": 7.363102210739313,
+      "temperature": 1.0
+    },
+    {
+      "run_id": "e875904610c64649bd1cf907a6289aaf",
+      "run_name": "RAG-KNN-k5-temp-scaled-final",
+      "registered_model": "vocadito-contour-rag-knn",
+      "model_version": "1",
+      "model_stage": "Production",
+      "model_alias": "champion",
+      "gold_accuracy": 0.38,
+      "gold_macro_f1": 0.38042929292929295,
+      "gold_ece_10": 0.20399986891478494,
+      "gold_ece_15": 0.23282807375243372,
+      "gold_brier_top1": 0.22794052064356163,
+      "gold_nll": 1.7384404205878383,
+      "temperature": 0.3182
+    }
+  ]
+}

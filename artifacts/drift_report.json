@@ -1,0 +1,151 @@
+{
+  "thresholds": {
+    "psi_warning": 0.1,
+    "psi_critical": 0.25,
+    "ks_alpha": 0.05,
+    "ks_bonferroni_critical": 0.001351
+  },
+  "checks": [
+    {
+      "comparison": "Silver Pool (Ref) vs. Adjudicated Gold (Cur)",
+      "n_ref": 1076,
+      "n_cur": 50,
+      "overall_status": "CRITICAL",
+      "max_psi": 0.5943,
+      "top_drifting_feature": "pc_10",
+      "n_warning_features": 13,
+      "n_critical_features": 5,
+      "top5_features": [
+        {
+          "feature": "pc_10",
+          "psi": 0.5943,
+          "ks_stat": 0.1343,
+          "ks_p": 0.324251,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "pc_9",
+          "psi": 0.3241,
+          "ks_stat": 0.1322,
+          "ks_p": 0.342237,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "pc_5",
+          "psi": 0.3105,
+          "ks_stat": 0.0725,
+          "ks_p": 0.946913,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "iv_+10",
+          "psi": 0.2967,
+          "ks_stat": 0.0288,
+          "ks_p": 1.0,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "iv_-4",
+          "psi": 0.2784,
+          "ks_stat": 0.0713,
+          "ks_p": 0.953322,
+          "status": "CRITICAL"
+        }
+      ]
+    },
+    {
+      "comparison": "Silver Early Cohort (t=0..2) vs. Late Cohort (t=6..9)",
+      "n_ref": 465,
+      "n_cur": 262,
+      "overall_status": "CRITICAL",
+      "max_psi": 0.3795,
+      "top_drifting_feature": "iv_-5",
+      "n_warning_features": 10,
+      "n_critical_features": 7,
+      "top5_features": [
+        {
+          "feature": "iv_-5",
+          "psi": 0.3795,
+          "ks_stat": 0.0811,
+          "ks_p": 0.205902,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "pc_6",
+          "psi": 0.3782,
+          "ks_stat": 0.1173,
+          "ks_p": 0.017947,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "iv_+1",
+          "psi": 0.2467,
+          "ks_stat": 0.2115,
+          "ks_p": 0.0,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "iv_+5",
+          "psi": 0.238,
+          "ks_stat": 0.0929,
+          "ks_p": 0.102674,
+          "status": "WARNING"
+        },
+        {
+          "feature": "pc_4",
+          "psi": 0.213,
+          "ks_stat": 0.1716,
+          "ks_p": 8.6e-05,
+          "status": "CRITICAL"
+        }
+      ]
+    },
+    {
+      "comparison": "Synthetic Alarm Check: Gold vs. +2-Semitone Transposed Gold",
+      "n_ref": 50,
+      "n_cur": 50,
+      "overall_status": "CRITICAL",
+      "max_psi": 1.3397,
+      "top_drifting_feature": "pc_7",
+      "n_warning_features": 2,
+      "n_critical_features": 8,
+      "top5_features": [
+        {
+          "feature": "pc_7",
+          "psi": 1.3397,
+          "ks_stat": 0.12,
+          "ks_p": 0.869262,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "pc_9",
+          "psi": 1.3086,
+          "ks_stat": 0.14,
+          "ks_p": 0.716647,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "pc_11",
+          "psi": 0.8917,
+          "ks_stat": 0.24,
+          "ks_p": 0.112385,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "pc_10",
+          "psi": 0.6555,
+          "ks_stat": 0.22,
+          "ks_p": 0.178587,
+          "status": "CRITICAL"
+        },
+        {
+          "feature": "pc_5",
+          "psi": 0.6151,
+          "ks_stat": 0.22,
+          "ks_p": 0.178587,
+          "status": "CRITICAL"
+        }
+      ]
+    }
+  ]
+}

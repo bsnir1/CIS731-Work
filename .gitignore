@@ -45,4 +45,4 @@ vocadito/
 /data/prepared_notes_v1/
 
 # Local runtime output
-/output/
+mlruns/

@@ -2,7 +2,7 @@
 # CIS 531/731: Minimal DevContainer Dockerfile (MP2)
 # ==============================================================================
 # Base image pinned for stability
-ARG BASE_IMAGE=pytorch/pytorch:2.2.1-cuda12.1-cudnn8-runtime
+ARG BASE_IMAGE=pytorch/pytorch@sha256:11691e035a3651d25a87116b4f6adc113a27a29d8f5a6a583f8569e0ee5ff897
 
 # Pull conditionally based on the passed argument
 FROM ${BASE_IMAGE}
